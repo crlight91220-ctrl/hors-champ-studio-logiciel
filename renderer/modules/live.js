@@ -294,6 +294,8 @@ async function openDestinations() {
         <label class="field" style="margin:0"><span>Clé de stream ${has[d.id] ? '<b style="color:var(--ok)">✓ enregistrée</b>' : ''}</span><input class="inp" type="password" data-dkey="${d.id}" placeholder="${has[d.id] ? 'Laisser vide pour garder' : 'Colle la clé'}" autocomplete="off"></label></div>
       ${d.platform === 'custom' ? `<label class="field" style="margin:8px 0 0"><span>Format</span><select class="inp" data-dfmt="${d.id}"><option value="h"${d.format === 'h' ? ' selected' : ''}>16:9</option><option value="v"${d.format === 'v' ? ' selected' : ''}>9:16 vertical</option></select></label>` : ''}
     </div>`; }).join('')}
+    <label class="field"><span>Titre du live (affiché sur le site)</span><input class="inp" id="d-title" maxlength="140" value="${e(S.liveTitle || '')}" placeholder="Ex. : Interview de l’équipe du Phare"></label>
+    <label class="check"><input type="checkbox" id="d-site" ${S.showOnSite !== false ? 'checked' : ''}> Afficher le live sur la page « Nos lives » du site</label>
     <div class="btn-row" style="margin:6px 0 14px">${Object.entries(PLATFORMS).map(([k, p]) => `<button class="btn btn-small" data-dadd="${k}">${icon('plus')} ${e(p.label)}</button>`).join('')}</div>
     <div class="btn-row"><button class="btn btn-primary" id="d-save">Enregistrer</button><button class="btn" data-close>Annuler</button></div>`, (m, close) => {
     m.querySelector('[data-close]').addEventListener('click', close);
@@ -307,6 +309,7 @@ async function openDestinations() {
       await window.hc.secret.set(keyName(d), ''); S.dests = S.dests.filter((x) => x !== d); save(); close(); openDestinations();
     }));
     $('#d-save', m).addEventListener('click', async () => {
+      S.liveTitle = $('#d-title', m).value.trim(); S.showOnSite = $('#d-site', m).checked;
       for (const d of S.dests) {
         d.enabled = $(`[data-den="${d.id}"]`, m).checked;
         d.server = $(`[data-dsrv="${d.id}"]`, m).value.trim();
@@ -319,6 +322,92 @@ async function openDestinations() {
       }
       save(); close(); setupVertical(); renderBottom(); toast('Destinations enregistrées.', 'ok');
     });
+  });
+}
+
+// ----------------------------------------------------------------- page « Nos lives » du site
+let beatTimer = null;
+async function siteStatus(on, dests = []) {
+  clearInterval(beatTimer); beatTimer = null;
+  if (S.showOnSite === false || (on && !dests.length)) return;
+  const now = () => new Date().toISOString();
+  const patch = on
+    ? { is_live: true, title: (S.liveTitle || '').slice(0, 140), platforms: dests.map((d) => ({ platform: d.platform })), started_at: now(), beat_at: now(), youtube_id: null, yt_checked_at: null, updated_by: ctx.me?.id || null }
+    : { is_live: false, beat_at: null, youtube_id: null };
+  try { await ctx.sb.from('live_status').update(patch).eq('id', 1); } catch {}
+  if (on) beatTimer = setInterval(() => ctx.sb.from('live_status').update({ beat_at: now() }).eq('id', 1).then(() => {}, () => {}), 60e3);
+}
+
+// ----------------------------------------------------------------- chat (logiciel + tablette)
+const CHAT_NAMES = { youtube: 'YouTube', tiktok: 'TikTok' };
+const chatMsgs = [];
+let chatState = { sources: {}, live: false, clients: 0 };
+async function chatTargets() {
+  try {
+    const rows = must2(await ctx.sb.from('settings').select('key,value').in('key', ['youtube', 'tiktok']));
+    const o = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+    return { youtube: S.chatYoutube || o.youtube || '', tiktok: S.chatTiktok || o.tiktok || '' };
+  } catch { return { youtube: S.chatYoutube || '', tiktok: S.chatTiktok || '' }; }
+}
+const must2 = (r) => { if (r.error) throw r.error; return r.data || []; };
+async function chatStart(dests) {
+  window.hc.chat.live(true);
+  if (S.chatAuto === false) return;
+  const t = await chatTargets();
+  const want = new Set(dests.map((d) => (d.platform.startsWith('youtube') ? 'youtube' : d.platform)));
+  if (want.has('youtube') && t.youtube) window.hc.chat.start('youtube', t.youtube);
+  if (want.has('tiktok') && t.tiktok) window.hc.chat.start('tiktok', t.tiktok);
+}
+function chatStop() { window.hc.chat.live(false); setTimeout(() => { if (!live.on) window.hc.chat.stop(); }, 60e3); }
+function chatLine(m) {
+  return `<div class="chat-m chat-${e(m.platform)}"><b>${e(m.author || 'Anonyme')}</b>${m.paid ? ` <span class="badge gold">${e(m.paid)}</span>` : ''} ${e(m.text)}</div>`;
+}
+function renderChatBadge() {
+  const b = $('#l-chat', el); if (!b) return;
+  const n = Object.values(chatState.sources || {}).filter((x) => x.state === 'connecte').length;
+  b.innerHTML = `${icon('mic')} Chat${n ? ` <span class="badge ok">${n}</span>` : ''}${chatState.clients ? ` · 📱 ${chatState.clients}` : ''}`;
+}
+async function openChat() {
+  const [info, t] = await Promise.all([window.hc.chat.info(), chatTargets()]);
+  modal(`<h2>Chat des lives</h2>
+    <p class="muted small" style="margin-top:-8px">Le logiciel lit les chats YouTube et TikTok tout seul pendant le live (sans clé, sans quota) et les envoie à une tablette ou un téléphone en Wi-Fi.</p>
+    <div class="panel" style="padding:14px;margin-bottom:12px">
+      <label class="check" style="margin:0"><input type="checkbox" id="c-srv" ${info.running ? 'checked' : ''}> <strong>Envoyer le chat sur une tablette (Wi-Fi)</strong></label>
+      <div id="c-addr" style="margin-top:10px">${info.running ? `<p style="margin:0 0 6px">Sur la tablette, ouvre le navigateur et tape :</p>
+        ${info.addresses.slice(0, 3).map((a, i) => `<div style="font-size:${i ? 15 : 24}px;font-weight:700;${i ? 'opacity:.6' : ''}">http://${e(a.ip)}:${info.port}</div>`).join('') || '<p class="muted">Pas de réseau détecté.</p>'}
+        <p style="margin:10px 0 0">Code : <span style="font-size:28px;font-weight:800;letter-spacing:.2em">${e(info.code)}</span> <button class="btn btn-small" id="c-new">Changer le code</button></p>
+        <p class="muted small" style="margin:8px 0 0">La tablette doit être sur le <b>même Wi-Fi</b> que ce PC. Si Windows demande l’accès réseau, clique « Autoriser » (réseaux privés).${info.clients ? ` · <b>${info.clients} écran${info.clients > 1 ? 's' : ''} connecté${info.clients > 1 ? 's' : ''}</b>` : ''}</p>` : ''}</div>
+    </div>
+    <div class="panel" style="padding:14px;margin-bottom:12px">
+      <label class="check" style="margin:0 0 10px"><input type="checkbox" id="c-auto" ${S.chatAuto !== false ? 'checked' : ''}> Lancer les chats automatiquement avec le live</label>
+      ${['youtube', 'tiktok'].map((k) => { const st = chatState.sources?.[k]; return `<div class="btn-row" style="margin:6px 0">
+        <strong style="width:80px">${CHAT_NAMES[k]}</strong>
+        <input class="inp grow" data-ct="${k}" value="${e(k === 'youtube' ? S.chatYoutube || '' : S.chatTiktok || '')}" placeholder="${e(t[k] ? 'Site : ' + t[k] : k === 'youtube' ? '@chaine ou lien de la vidéo' : '@compte')}">
+        <span class="badge ${st?.state === 'connecte' ? 'ok' : st?.state === 'erreur' ? 'red' : st ? 'gold' : ''}" title="${e(st?.error || '')}">${e(st ? ({ connecte: 'connecté', erreur: 'erreur', recherche: 'recherche…', connexion: 'connexion…' }[st.state] || st.state) : 'arrêté')}</span>
+        ${st ? `<button class="btn btn-small" data-cshow="${k}">Voir la fenêtre</button><button class="btn btn-small" data-cstop="${k}">Arrêter</button>` : `<button class="btn btn-small" data-cgo="${k}">Lancer</button>`}</div>
+        ${st?.error ? `<p class="small" style="color:#f08a93;margin:0 0 6px 88px">${e(st.error)}</p>` : ''}`; }).join('')}
+      <p class="muted small" style="margin:8px 0 0">Laisse vide pour utiliser les liens YouTube / TikTok du site. Pour tester, colle le lien de n’importe quel live YouTube en cours. TikTok est <b>expérimental</b> (TikTok peut demander une connexion : « Voir la fenêtre »). Instagram ne permet pas de lire les commentaires en dehors de son appli.</p>
+    </div>
+    <div class="chat-box" id="c-list">${chatMsgs.slice(-60).map(chatLine).join('') || '<p class="muted small">Aucun message pour l’instant.</p>'}</div>
+    <div class="btn-row" style="margin-top:12px"><button class="btn" data-close>Fermer</button></div>`, (m, close) => {
+    m.querySelector('[data-close]').addEventListener('click', close);
+    const reopen = () => { close(); openChat(); };
+    const saveTargets = () => { S.chatYoutube = $('[data-ct="youtube"]', m).value.trim(); S.chatTiktok = $('[data-ct="tiktok"]', m).value.trim(); S.chatAuto = $('#c-auto', m).checked; save(); };
+    $('#c-auto', m).addEventListener('change', saveTargets);
+    $$('[data-ct]', m).forEach((i) => i.addEventListener('change', saveTargets));
+    $('#c-srv', m).addEventListener('change', async (ev) => {
+      try { await window.hc.chat.serve(ev.target.checked); S.chatServe = ev.target.checked; save(); } catch (err) { toast(String(err.message || err).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')); }
+      reopen();
+    });
+    $('#c-new', m)?.addEventListener('click', async () => { await window.hc.chat.newCode(); reopen(); });
+    $$('[data-cgo]', m).forEach((b) => b.addEventListener('click', async () => {
+      saveTargets(); const tt = await chatTargets(); const k = b.dataset.cgo;
+      if (!tt[k]) return toast(`Ajoute le lien ${CHAT_NAMES[k]} (ici ou dans « Contenu du site »).`);
+      await window.hc.chat.start(k, tt[k]); reopen();
+    }));
+    $$('[data-cshow]', m).forEach((b) => b.addEventListener('click', () => window.hc.chat.show(b.dataset.cshow)));
+    $$('[data-cstop]', m).forEach((b) => b.addEventListener('click', async () => { await window.hc.chat.stop(b.dataset.cstop); reopen(); }));
+    const l = $('#c-list', m); l.scrollTop = l.scrollHeight;
   });
 }
 
@@ -364,6 +453,8 @@ async function goLive() {
     rec.start(200);
   }
   ctx.setLiveDot(true);
+  siteStatus(true, on);
+  chatStart(on);
   renderBottom();
 }
 async function stopLive(silent) {
@@ -388,6 +479,7 @@ function onExit(x) {
   if (live.active.size) return renderBottom();
   const files = live.files, wanted = live.stopping;
   live = { on: false, recs: {}, chains: {}, active: new Set() };
+  siteStatus(false); chatStop();
   ctx.setLiveDot(false);
   if (wanted) toast(files?.length ? 'Terminé. Enregistrement : ' + files.join(' · ') : 'Live terminé.', 'ok');
   renderBottom();
@@ -753,7 +845,7 @@ export async function mount(box, c) {
   el.innerHTML = `<div class="live">
     <div class="live-top"><h1>Live YouTube</h1><span class="onair" id="l-onair">HORS ANTENNE</span><span class="grow"></span>
       <span class="muted small">Scènes : <span class="kbd">F1</span>…<span class="kbd">F9</span> · déplacer : flèches</span>
-      <button class="btn btn-small" id="l-presets">Presets</button></div>
+      <button class="btn btn-small" id="l-chat">Chat</button><button class="btn btn-small" id="l-presets">Presets</button></div>
     <div class="col"><h3>Scènes</h3><div id="l-scenes"></div></div>
     <div class="stage">
       <div class="prog-row"><div class="screen-wrap" id="l-screen"><canvas id="l-canvas" width="${q.w}" height="${q.h}"></canvas><div class="sel-box hide" id="l-sel"><i></i></div></div>
@@ -771,6 +863,17 @@ export async function mount(box, c) {
   await document.fonts.load('40px Anton'); await document.fonts.load('600 20px Montserrat');
   $('#l-addsrc', el).addEventListener('click', addSource);
   $('#l-presets', el).addEventListener('click', openPresets);
+  $('#l-chat', el).addEventListener('click', openChat);
+  // chat : état, messages, et serveur tablette relancé s'il était actif
+  const cs = await window.hc.chat.state(); chatState = cs; chatMsgs.push(...(cs.messages || []));
+  window.hc.chat.onState((st) => { chatState = st; renderChatBadge(); });
+  window.hc.chat.onMessage((msg) => {
+    chatMsgs.push(msg); if (chatMsgs.length > 300) chatMsgs.shift();
+    const l = document.getElementById('c-list');
+    if (l) { const stick = l.scrollHeight - l.scrollTop - l.clientHeight < 60; l.querySelector('p.muted')?.remove(); l.insertAdjacentHTML('beforeend', chatLine(msg)); if (stick) l.scrollTop = l.scrollHeight; }
+  });
+  if (S.chatServe) window.hc.chat.serve(true).catch(() => {});
+  renderChatBadge();
   // demander une fois l'accès caméra/micro pour avoir les noms des appareils
   if (ctx.info?.platform === 'darwin') await window.hc.media.ask(); // Mac : autorisations caméra / micro
   try { const t = await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); t.getTracks().forEach((x) => x.stop()); } catch {}

@@ -9,6 +9,7 @@ const { execFile } = require('child_process');
 const offloadLib = require('./src/offload');
 const { Streamer, encoders, ffmpegBin } = require('./src/streamer');
 const autoedit = require('./src/autoedit');
+const { ChatHub } = require('./src/chat');
 const CONFIG = require('./config');
 let autoUpdater = null;
 try { ({ autoUpdater } = require('electron-updater')); } catch {}
@@ -22,6 +23,7 @@ let win = null, prompter = null;
 // deux sorties : h = 16:9 (YouTube…), v = 9:16 (Shorts, Instagram, TikTok)
 const streamers = { h: new Streamer(), v: new Streamer() };
 const anyLive = () => Object.values(streamers).some((x) => x.running);
+const chat = new ChatHub(path.join(__dirname, 'renderer'));
 let offloadAbort = null;
 let blocker = null;
 
@@ -234,6 +236,19 @@ for (const [id, st] of Object.entries(streamers)) {
   st.on('stats', (s) => win?.webContents.send('stream:stats', { id, ...s }));
   st.on('exit', (x) => { win?.webContents.send('stream:exit', { id, ...x }); if (!anyLive() && blocker != null) { powerSaveBlocker.stop(blocker); blocker = null; } });
 }
+
+// ---------- chat des lives + tablette Wi-Fi ----------
+chat.on('message', (m) => win?.webContents.send('chat:message', m));
+chat.on('state', (st) => win?.webContents.send('chat:state', st));
+ipcMain.handle('chat:start', (e, platform, target) => chat.start(platform, target));
+ipcMain.handle('chat:stop', (e, platform) => (platform ? chat.stop(platform) : chat.stopAll()));
+ipcMain.handle('chat:show', (e, platform) => chat.show(platform));
+ipcMain.handle('chat:live', (e, on) => chat.setLive(!!on));
+ipcMain.handle('chat:state', () => ({ ...chat.states(), messages: chat.messages.slice(-100) }));
+ipcMain.handle('chat:serve', async (e, on) => { if (on) return chat.serve(); chat.unserve(); return chat.info(); });
+ipcMain.handle('chat:info', () => chat.info());
+ipcMain.handle('chat:newcode', () => chat.newCode());
+app.on('before-quit', () => { chat.stopAll(); chat.unserve(); });
 
 // ---------- prompteur (2e fenêtre) ----------
 ipcMain.handle('screens:list', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, index: i, label: `Écran ${i + 1} — ${d.size.width}×${d.size.height}${d.id === screen.getPrimaryDisplay().id ? ' (principal)' : ''}` })));

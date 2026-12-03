@@ -73,3 +73,12 @@ Bouton **Destinations** (en bas à gauche du module Live) :
 - **Connexion** : il faut environ (débit 16:9 + débit 9:16) × nombre de plateformes en montant. Exemple 1080p30 sur 4 plateformes ≈ 25 Mb/s montants. Teste sur fast.com et baisse la qualité si besoin.
 - Choisis l'encodage **carte graphique** (NVIDIA / AMD / Intel / Apple) dans les Réglages : deux encodages en même temps, c'est lourd pour le processeur.
 - Avec « Enregistrer sur le PC », tu obtiens aussi `Live_…_vertical.mkv`, déjà prêt pour les Shorts.
+
+## Chat des lives sur une tablette (sans fil)
+1. Module Live → bouton **Chat** → coche « Envoyer le chat sur une tablette ».
+2. Sur la tablette (même Wi-Fi que le PC), ouvre le navigateur (Chrome) et tape l'adresse affichée, par ex. `http://192.168.1.20:8787`, puis le code à 4 chiffres.
+3. Windows demande peut-être l'accès réseau la première fois : « Autoriser » sur les réseaux privés.
+4. Pendant le live, les chats YouTube (et TikTok, expérimental) s'affichent en gros. Touche un message pour le surligner, bouton « Questions » pour ne garder que les questions, A+ / A− pour la taille, ⛶ pour le plein écran.
+5. Sans Wi-Fi sur place : active le **point d'accès mobile** de Windows (Paramètres → Réseau → Point d'accès mobile) et connecte la tablette dessus. Le PC garde sa propre connexion internet (câble ou clé 4G) pour le live.
+6. Pense à régler la mise en veille de la tablette sur « jamais » pendant le live.
+- Instagram ne permet pas de lire les commentaires d'un live ailleurs que dans son appli : il n'apparaît pas sur la tablette.

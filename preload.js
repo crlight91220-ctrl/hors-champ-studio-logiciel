@@ -23,6 +23,18 @@ contextBridge.exposeInMainWorld('hc', {
     onProgress: on('offload:progress'),
   },
   capture: { sources: () => ipcRenderer.invoke('capture:sources'), prepare: (id, a) => ipcRenderer.invoke('capture:prepare', id, a) },
+  chat: {
+    start: (platform, target) => ipcRenderer.invoke('chat:start', platform, target),
+    stop: (platform) => ipcRenderer.invoke('chat:stop', platform),
+    show: (platform) => ipcRenderer.invoke('chat:show', platform),
+    live: (on) => ipcRenderer.invoke('chat:live', on),
+    state: () => ipcRenderer.invoke('chat:state'),
+    serve: (on) => ipcRenderer.invoke('chat:serve', on),
+    info: () => ipcRenderer.invoke('chat:info'),
+    newCode: () => ipcRenderer.invoke('chat:newcode'),
+    onMessage: (cb) => { const f = (e, m) => cb(m); ipcRenderer.on('chat:message', f); return () => ipcRenderer.removeListener('chat:message', f); },
+    onState: (cb) => { const f = (e, m) => cb(m); ipcRenderer.on('chat:state', f); return () => ipcRenderer.removeListener('chat:state', f); },
+  },
   stream: {
     encoders: () => ipcRenderer.invoke('stream:encoders'),
     start: (id, o) => ipcRenderer.invoke('stream:start', id, o),

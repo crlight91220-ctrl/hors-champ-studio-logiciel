@@ -170,3 +170,9 @@ input[type=range] { accent-color: var(--red-txt); width: 100%; }
 .vprev canvas { height: min(calc(100vh - 310px), 420px); aspect-ratio: 9/16; width: auto; background: #000; border: 1px solid var(--line); display: block; }
 .vprev.hide { display: none; }
 .badge.gold { color: var(--gold, #B8913A); border-color: currentColor; }
+
+/* chat des lives */
+.chat-box { max-height: 260px; overflow-y: auto; border: 1px solid var(--line); padding: 8px 10px; background: rgba(255,255,255,.02); }
+.chat-m { padding: 4px 0 4px 8px; border-left: 3px solid #444; margin: 3px 0; font-size: 13px; line-height: 1.4; }
+.chat-m b { margin-right: 6px; }
+.chat-youtube { border-left-color: #ff3d3d; } .chat-tiktok { border-left-color: #25f4ee; }

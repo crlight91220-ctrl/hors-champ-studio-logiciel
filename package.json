@@ -1,7 +1,7 @@
 {
   "name": "hors-champ-studio",
   "productName": "Hors-Champ Studio",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "Logiciel de l'association Hors-Champ Studio : rushs, live YouTube, prompteur, clap.",
   "main": "main.js",
   "author": "Hors-Champ Studio",
