@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file:; style-src 'self' file: 'unsafe-inline'; font-src 'self' file:">
+<title>Prompteur — Hors-Champ Studio</title>
+<style>
+@font-face { font-family: 'Montserrat'; src: url(fonts/Montserrat.ttf); font-weight: 100 900; }
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
+#stage { position: absolute; inset: 0; }
+#text { position: absolute; left: 12%; right: 12%; top: 0; color: #fff; font: 700 64px/1.35 'Montserrat', sans-serif; white-space: pre-wrap; will-change: transform; }
+#line { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid rgba(194,58,69,.18); }
+#line::before, #line::after { content: ''; position: absolute; top: -12px; border: 11px solid transparent; }
+#line::before { left: 0; border-left-color: #C23A45; } #line::after { right: 0; border-right-color: #C23A45; }
+#count { position: absolute; inset: 0; display: none; place-items: center; color: #C23A45; font: 800 30vh 'Montserrat', sans-serif; }
+#hud { position: absolute; right: 16px; bottom: 12px; color: #555; font: 500 14px 'Montserrat', sans-serif; }
+.mirror #stage { transform: scaleX(-1); }
+.end { position: absolute; left: 0; right: 0; text-align: center; color: #444; font-size: .5em; }
+#q { position: absolute; left: 12%; right: 12%; top: 0; bottom: 0; display: none; flex-direction: column; justify-content: center; gap: 4vh; font-family: 'Montserrat', sans-serif; color: #fff; }
+.interview #q { display: flex; } .interview #text, .interview #line { display: none; }
+#q .qn { color: #C23A45; font: 700 22px 'Montserrat', sans-serif; letter-spacing: .3em; text-transform: uppercase; }
+#q .qc { font-weight: 700; line-height: 1.3; white-space: pre-wrap; }
+#q .qx { color: #666; font-weight: 500; line-height: 1.35; white-space: pre-wrap; border-top: 1px solid #222; padding-top: 3vh; }
+</style>
+<script type="module" src="prompter.js"></script>
+</head><body><div id="stage"><div id="line"></div><div id="text"></div><div id="q"></div></div><div id="count"></div><div id="hud"></div></body></html>

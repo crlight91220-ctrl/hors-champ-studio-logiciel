@@ -1,0 +1,84 @@
+{
+  "name": "hors-champ-studio",
+  "productName": "Hors-Champ Studio",
+  "version": "1.2.6",
+  "description": "Logiciel de l'association Hors-Champ Studio : rushs, live YouTube, prompteur, clap.",
+  "main": "main.js",
+  "author": "Hors-Champ Studio",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never",
+    "publier": "electron-builder --win nsis --publish always",
+    "dist-mac": "electron-builder --mac dmg zip --publish never"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "ffmpeg-static": "^5.2.0",
+    "electron-updater": "^6.3.9"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "fr.hors-champ-studio.app",
+    "productName": "Hors-Champ Studio",
+    "directories": {
+      "output": "installateur"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "config.js",
+      "src/**",
+      "renderer/**",
+      "build/icon.png",
+      "node_modules/**"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**",
+      "renderer/fonts/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Hors-Champ Studio",
+      "createDesktopShortcut": true,
+      "artifactName": "Hors-Champ-Studio-Setup.exe"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "crlight91220-ctrl",
+        "repo": "hors-champ-studio-logiciel",
+        "releaseType": "release"
+      }
+    ],
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.video",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false,
+      "artifactName": "Hors-Champ-Studio-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Hors-Champ Studio utilise la caméra pour le live.",
+        "NSMicrophoneUsageDescription": "Hors-Champ Studio utilise le micro pour le live.",
+        "NSAppleEventsUsageDescription": "Pour éjecter les cartes mémoire."
+      }
+    },
+    "dmg": {
+      "artifactName": "Hors-Champ-Studio-mac-${arch}.dmg"
+    }
+  }
+}
